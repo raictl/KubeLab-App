@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KubeLab Console</title>
+<style>
+:root{--bg:#eef2f5;--pn:#fff;--ink:#14212b;--mut:#5b6b78;--ln:#d5dde3;--brk:#d6483b;--fix:#2f6fdb;--ver:#1f9d83;--cmd:#0f1b24;--cf:#d7e6f0}
+@media(prefers-color-scheme:dark){:root{--bg:#0e161c;--pn:#16212a;--ink:#e6edf2;--mut:#8fa1ae;--ln:#26343f;--brk:#ff7a6b;--fix:#6fa2ff;--ver:#4fd1b3;--cmd:#0a1116}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+code,pre,.cmd{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+aside{padding:20px 16px;border-right:1px solid var(--ln);position:sticky;top:0;height:100vh;overflow:auto}
+h1{font-size:20px;margin:0 0 2px;letter-spacing:-.3px}.sub{color:var(--mut);font-size:13px;margin-bottom:18px}
+.ver{font:12px ui-monospace,monospace;background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:1px 6px;margin-left:6px}
+.dom{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:8px;border-radius:8px;cursor:pointer;margin-bottom:4px}
+.dom:hover{background:var(--pn)}.dom[aria-pressed=true]{background:var(--pn);box-shadow:inset 3px 0 0 var(--fix)}
+.dom b{display:flex;justify-content:space-between;font-weight:600}.dom small{color:var(--mut)}
+.bar{height:6px;border-radius:3px;background:var(--ln);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ver);width:0;transition:width .3s}
+.w{height:4px;margin-top:4px;background:var(--fix);opacity:.35;border-radius:2px}
+main{padding:20px 24px;max-width:900px}
+.top{display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+input[type=search]{flex:1;min-width:180px;padding:10px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);color:var(--ink);font:inherit}
+.tot{color:var(--mut);font-size:13px}
+.lab{background:var(--pn);border:1px solid var(--ln);border-radius:10px;margin-bottom:10px}
+.lab summary{cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;list-style:none}
+.lab summary::-webkit-details-marker{display:none}
+.lab summary span{flex:1;font-weight:600}.lab summary em{font-style:normal;color:var(--mut);font-size:13px}
+.lab[open] summary{border-bottom:1px solid var(--ln)}
+.st{display:flex;gap:10px;padding:10px 14px;align-items:flex-start;border-left:3px solid var(--c)}
+.st.break{--c:var(--brk)}.st.fix{--c:var(--fix)}.st.verify{--c:var(--ver)}
+.st input{margin-top:6px;accent-color:var(--ver)}
+.st div{flex:1;min-width:0}.st small{color:var(--c);font-weight:600}
+.cmd{display:block;background:var(--cmd);color:var(--cf);padding:8px 10px;border-radius:6px;margin-top:4px;font-size:12.5px;white-space:pre-wrap;word-break:break-all;cursor:copy}
+.st.done .cmd{opacity:.45}
+.toast{position:fixed;bottom:16px;right:16px;background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+button.rs{background:none;border:1px solid var(--ln);color:var(--mut);border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}
+#ll{padding:14px;margin-bottom:16px}.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:10px 0}.sl input{grid-column:1/-1;accent-color:var(--fix)}
+.row{display:flex;gap:8px;margin:6px 0 10px}select{padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);color:var(--ink);font:inherit}
+.mt{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-top:8px;font-size:13px}.mt .bar{grid-column:1/-1}
+:focus-visible{outline:2px solid var(--fix);outline-offset:2px}
+@media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;border:0}}
+</style></head><body>
+<aside><h1>KubeLab<span class="ver" id="v">__VERSION__</span></h1>
+<div class="sub">Break it. Fix it. Verify it.</div><nav id="nav"></nav></aside>
+<main><section class="lab" id="ll"></section><div class="top"><input type="search" id="q" placeholder="Search labs or commands" aria-label="Search labs"><span class="tot" id="tot"></span><button class="rs" id="rs">Reset progress</button></div>
+<div id="list"></div></main><div class="toast" id="t">Copied</div>
+<script>
+var D=[["t","Troubleshooting",30],["a","Cluster setup",25],["n","Networking",20],["w","Workloads",15],["s","Storage",10],["r","Resources and Postgres",0],["m","CI/CD and monitoring",0]];
+var L=[
+["t","Bad image: ImagePullBackOff",[["break","kubectl run bad --image=nginx:nope"],["fix","kubectl describe pod bad | tail -15"],["fix","kubectl set image pod/bad bad=nginx:1.27"],["verify","kubectl get pod bad"]]],
+["t","CrashLoopBackOff from wrong probe",[["break","kubectl create deploy web --image=nginx && kubectl patch deploy web --type=json -p '[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/livenessProbe\",\"value\":{\"httpGet\":{\"path\":\"/\",\"port\":81},\"initialDelaySeconds\":3,\"periodSeconds\":3}}]'"],["fix","kubectl describe pod -l app=web | grep -i -A3 liveness; kubectl get events --sort-by=.lastTimestamp"],["fix","kubectl patch deploy web --type=json -p '[{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/livenessProbe/httpGet/port\",\"value\":80}]'"],["verify","kubectl rollout status deploy/web"]]],
+["t","OOMKilled with tiny memory limit",[["break","kubectl run oom --image=polinux/stress --command --limits=memory=10Mi -- stress --vm 1 --vm-bytes 100M"],["fix","kubectl describe pod oom | grep -A3 Last"],["fix","kubectl delete pod oom; kubectl run oom --image=polinux/stress --command --limits=memory=200Mi -- stress --vm 1 --vm-bytes 100M"],["verify","kubectl get pod oom"]]],
+["t","Pending pod (impossible request)",[["break","kubectl run big --image=nginx --requests=cpu=100"],["fix","kubectl describe pod big | grep -A5 Events"],["fix","kubectl delete pod big; kubectl run big --image=nginx --requests=cpu=100m"],["verify","kubectl get pod big -o wide"]]],
+["t","Node NotReady (kubelet stopped)",[["break","docker exec lab-worker systemctl stop kubelet"],["fix","kubectl get nodes; kubectl describe node lab-worker | grep -A8 Conditions"],["fix","docker exec lab-worker journalctl -u kubelet -n 30 --no-pager"],["fix","docker exec lab-worker systemctl start kubelet"],["verify","kubectl get nodes -w"]]],
+["t","Control plane: broken static pod",[["break","docker exec lab-control-plane sed -i 's/kube-scheduler/kube-schedulr/' /etc/kubernetes/manifests/kube-scheduler.yaml"],["fix","docker exec lab-control-plane crictl ps -a | grep sched; docker exec lab-control-plane journalctl -u kubelet -n 30 --no-pager"],["fix","docker exec lab-control-plane sed -i 's/kube-schedulr/kube-scheduler/' /etc/kubernetes/manifests/kube-scheduler.yaml"],["verify","kubectl -n kube-system get pods | grep scheduler"]]],
+["t","Service not reachable",[["break","kubectl create deploy app --image=nginx && kubectl expose deploy app --port=80 --selector=app=wrong"],["fix","kubectl get endpoints app; kubectl get svc app -o yaml | grep -A2 selector"],["fix","kubectl patch svc app -p '{\"spec\":{\"selector\":{\"app\":\"app\"}}}'"],["verify","kubectl run t --rm -it --image=busybox --restart=Never -- wget -qO- app"]]],
+["a","kubeadm: 1 control plane + 2 workers",[["fix","sudo kubeadm init --pod-network-cidr=10.244.0.0/16"],["fix","kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml"],["fix","sudo kubeadm join CP_IP:6443 --token TOKEN --discovery-token-ca-cert-hash sha256:HASH"],["verify","kubectl get nodes"]]],
+["a","kubeadm upgrade one minor version",[["fix","sudo kubeadm upgrade plan"],["fix","sudo apt-get install -y kubeadm=1.NN.x-* && sudo kubeadm upgrade apply v1.NN.x"],["fix","kubectl drain NODE --ignore-daemonsets; sudo apt-get install -y kubelet kubectl; sudo systemctl restart kubelet; kubectl uncordon NODE"],["verify","kubectl get nodes"]]],
+["a","etcd snapshot, delete namespace, restore",[["fix","docker exec -it lab-control-plane sh  # run the next commands inside the control-plane node"],["fix","ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save /tmp/snap.db"],["break","kubectl create ns demo && kubectl delete ns demo"],["fix","etcdutl snapshot restore /tmp/snap.db --data-dir=/var/lib/etcd-new; then point etcd.yaml hostPath to /var/lib/etcd-new"],["verify","kubectl get ns demo"]]],
+["a","RBAC: ServiceAccount, Role, RoleBinding",[["fix","kubectl create sa dev && kubectl create role pod-reader --verb=get,list --resource=pods"],["fix","kubectl create rolebinding rb --role=pod-reader --serviceaccount=default:dev"],["verify","kubectl auth can-i list pods --as=system:serviceaccount:default:dev"],["verify","kubectl auth can-i delete pods --as=system:serviceaccount:default:dev"]]],
+["a","Helm, Kustomize and CRDs",[["fix","helm repo add bitnami https://charts.bitnami.com/bitnami && helm install web bitnami/nginx"],["fix","kubectl apply -k overlays/dev"],["verify","kubectl get crd; kubectl explain crd.spec.names"]]],
+["n","ClusterIP, NodePort, headless",[["fix","kubectl create deploy web --image=nginx --replicas=2"],["fix","kubectl expose deploy web --port=80 --name=cip; kubectl expose deploy web --port=80 --type=NodePort --name=np"],["fix","kubectl create svc clusterip hl --clusterip=None --tcp=80:80; kubectl set selector svc hl app=web"],["verify","kubectl get svc,endpoints"]]],
+["n","Ingress with ingress-nginx",[["fix","kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml"],["fix","kubectl create ingress web --rule=lab.local/*=cip:80"],["verify","curl -H 'Host: lab.local' http://localhost"]]],
+["n","Gateway API redo",[["fix","kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/latest/download/standard-install.yaml"],["fix","kubectl apply -f gateway.yaml -f httproute.yaml"],["verify","kubectl get gateway,httproute"]]],
+["n","NetworkPolicy: default-deny, allow frontend to backend",[["fix","kubectl apply -f default-deny.yaml  # podSelector: {}, policyTypes: Ingress"],["verify","kubectl exec frontend -- wget -qO- -T2 backend  # should time out"],["fix","kubectl apply -f allow-frontend.yaml  # from podSelector app=frontend"],["verify","kubectl exec frontend -- wget -qO- -T2 backend"]]],
+["n","CoreDNS resolution",[["fix","kubectl run dbg --rm -it --image=busybox:1.36 --restart=Never -- nslookup app.default.svc.cluster.local"],["verify","kubectl -n kube-system logs -l k8s-app=kube-dns"]]],
+["w","Rolling update, rollback, history",[["fix","kubectl set image deploy/web nginx=nginx:1.27; kubectl rollout status deploy/web"],["break","kubectl set image deploy/web nginx=nginx:bad"],["fix","kubectl rollout undo deploy/web"],["verify","kubectl rollout history deploy/web"]]],
+["w","ConfigMap and Secret as env and volume",[["fix","kubectl create cm app --from-literal=MODE=lab; kubectl create secret generic pw --from-literal=P=s3cret"],["fix","kubectl apply -f pod-env-vol.yaml  # envFrom + volumeMounts"],["verify","kubectl exec pod -- env | grep MODE; kubectl exec pod -- cat /etc/pw/P"]]],
+["w","HPA with busybox load loop",[["fix","kubectl set resources deploy web --requests=cpu=50m --limits=cpu=200m  # HPA needs requests; metrics-server must be installed (see lab Install metrics-server)"],["fix","kubectl autoscale deploy web --cpu-percent=50 --min=1 --max=5"],["fix","kubectl run load --image=busybox --restart=Never -- sh -c 'while true; do wget -qO- web; done'"],["verify","kubectl get hpa -w"]]],
+["w","Taints, affinity, topology spread",[["fix","kubectl taint node lab-worker dedicated=lab:NoSchedule"],["fix","kubectl apply -f tolerations-affinity-spread.yaml"],["verify","kubectl get pods -o wide"]]],
+["w","Requests, limits, ResourceQuota blocks pod",[["fix","kubectl create quota q --hard=pods=1,requests.cpu=200m"],["break","kubectl run a --image=nginx --requests=cpu=100m; kubectl run b --image=nginx --requests=cpu=100m"],["verify","kubectl describe quota q; kubectl get events | grep -i forbidden"]]],
+["s","PV and PVC with hostPath, reclaim policy",[["fix","kubectl apply -f pv-hostpath.yaml -f pvc.yaml"],["fix","kubectl patch pv lab-pv -p '{\"spec\":{\"persistentVolumeReclaimPolicy\":\"Retain\"}}'"],["verify","kubectl delete pvc lab-pvc; kubectl get pv"]]],
+["s","StorageClass dynamic provisioning",[["fix","kubectl get sc; kubectl apply -f pvc-dynamic.yaml"],["verify","kubectl get pvc,pv"]]],
+["s","StatefulSet data survives pod delete",[["fix","kubectl apply -f sts.yaml; kubectl exec web-0 -- sh -c 'echo hi > /data/f'"],["break","kubectl delete pod web-0"],["verify","kubectl exec web-0 -- cat /data/f"]]],
+["r","Install metrics-server on KIND (for top and HPA)",[["fix","kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml"],["fix","kubectl -n kube-system patch deploy metrics-server --type=json -p '[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--kubelet-insecure-tls\"}]'  # KIND kubelet certs are self-signed"],["verify","kubectl -n kube-system rollout status deploy/metrics-server; kubectl top nodes"]]],
+["r","CPU throttling",[["break","kubectl run cpu --image=polinux/stress --command --requests=cpu=100m --limits=cpu=100m -- stress --cpu 2"],["fix","kubectl top pod cpu  # needs metrics-server; usage sits at the limit"],["fix","kubectl exec cpu -- cat /sys/fs/cgroup/cpu.stat  # nr_throttled and throttled_usec keep growing"],["fix","kubectl delete pod cpu; kubectl run cpu --image=polinux/stress --command --requests=cpu=500m --limits=cpu=1 -- stress --cpu 1"],["verify","kubectl exec cpu -- cat /sys/fs/cgroup/cpu.stat  # nr_throttled stays flat"]]],
+["r","OOMKilled deep dive: exit 137 and QoS",[["break","kubectl run oom2 --image=polinux/stress --command --limits=memory=20Mi -- stress --vm 1 --vm-bytes 100M --vm-hang 0"],["fix","kubectl get pod oom2 -o jsonpath='{.status.containerStatuses[0].lastState.terminated}'  # OOMKilled, 137"],["fix","kubectl get pod oom2 -o jsonpath='{.status.qosClass}'  # Burstable"],["fix","docker exec lab-worker journalctl -k --no-pager | grep -i oom"],["verify","kubectl delete pod oom2; kubectl run oom2 --image=polinux/stress --command --limits=memory=200Mi -- stress --vm 1 --vm-bytes 100M --vm-hang 0; kubectl get pod oom2"]]],
+["r","PID limit exhaustion",[["break","KIND config: kubeadmConfigPatches KubeletConfiguration podPidsLimit: 100, then recreate cluster"],["break","kubectl run pids --image=busybox -- sh -c 'for i in $(seq 1 500); do sleep 1000 & done; wait'"],["fix","kubectl logs pids | tail -3  # fork: Resource temporarily unavailable"],["fix","kubectl exec pids -- cat /sys/fs/cgroup/pids.max  # may need a retry"],["verify","set podPidsLimit: 1024 in /var/lib/kubelet/config.yaml, systemctl restart kubelet, rerun the pod"]]],
+["r","Ephemeral storage eviction",[["break","kubectl run disk --image=busybox --limits=ephemeral-storage=50Mi -- sh -c 'dd if=/dev/zero of=/tmp/f bs=1M count=200; sleep 3600'"],["fix","kubectl get pod disk -w; kubectl describe pod disk | grep -i -A3 evict"],["fix","kubectl describe node lab-worker | grep -i -A6 pressure"],["verify","kubectl delete pod disk; rerun with count=20 or ephemeral-storage=500Mi"]]],
+["r","Postgres: CrashLoopBackOff, no password",[["break","kubectl create deploy pgbad --image=postgres:16-alpine"],["fix","kubectl logs deploy/pgbad  # POSTGRES_PASSWORD is not specified"],["fix","kubectl set env deploy/pgbad POSTGRES_PASSWORD=lab"],["verify","kubectl rollout status deploy/pgbad; kubectl exec deploy/pgbad -- pg_isready -U postgres"]]],
+["r","Postgres: stuck queries and connections",[["fix","kubectl apply -f labs/pg-sts.yaml; kubectl exec pg-0 -- pg_isready -U postgres"],["break","kubectl exec pg-0 -- psql -U postgres -c 'select pg_sleep(600)' &"],["fix","kubectl exec pg-0 -- psql -U postgres -c 'select pid,state,wait_event_type,now()-query_start as age,left(query,40) from pg_stat_activity where state<>$$idle$$'"],["fix","kubectl exec pg-0 -- psql -U postgres -c 'select pg_terminate_backend(pid) from pg_stat_activity where state=$$active$$ and pid<>pg_backend_pid()'"],["verify","kubectl exec pg-0 -- psql -U postgres -c 'select count(*) from pg_stat_activity'"]]],
+["r","Postgres: OOMKilled from heavy sort",[["break","kubectl exec pg-0 -- psql -U postgres -c 'set work_mem=$$1GB$$; select g from generate_series(1,20000000) g order by random()' > /dev/null"],["fix","kubectl logs pg-0 | grep -i -E 'signal 9|killed'; kubectl describe pod pg-0 | grep -i -A3 'last state'"],["fix","kubectl set resources sts/pg --limits=memory=512Mi  # or lower work_mem"],["verify","kubectl exec pg-0 -- psql -U postgres -c 'show work_mem'"]]],
+["r","Postgres: disk full on PVC, then recover",[["break","kubectl exec pg-0 -- psql -U postgres -c 'create table big as select g, md5(g::text) from generate_series(1,3000000) g'  # No space left on device"],["fix","kubectl exec pg-0 -- df -h /var/lib/postgresql/data"],["fix","kubectl get sc -o custom-columns=NAME:.metadata.name,EXPAND:.allowVolumeExpansion  # KIND default is false"],["fix","kubectl patch pvc data-pg-0 -p '{\"spec\":{\"resources\":{\"requests\":{\"storage\":\"2Gi\"}}}}'  # only if expansion is true"],["fix","else: kubectl exec pg-0 -- psql -U postgres -c 'drop table big'"],["verify","kubectl exec pg-0 -- df -h /var/lib/postgresql/data"]]],
+["r","Postgres: backup and restore",[["fix","kubectl exec pg-0 -- psql -U postgres -c 'create table t as select g from generate_series(1,1000) g'"],["fix","kubectl exec pg-0 -- pg_dump -U postgres postgres > backup.sql"],["break","kubectl exec pg-0 -- psql -U postgres -c 'drop table t'"],["fix","kubectl exec -i pg-0 -- psql -U postgres postgres < backup.sql"],["verify","kubectl exec pg-0 -- psql -U postgres -c 'select count(*) from t'"]]],
+["m","Prometheus with Helm",[["fix","helm repo add prometheus-community https://prometheus-community.github.io/helm-charts"],["fix","helm install mon prometheus-community/kube-prometheus-stack -n monitoring --create-namespace"],["verify","kubectl -n monitoring port-forward svc/mon-kube-prometheus-stack-prometheus 9090"]]],
+["m","Jenkins on Kubernetes",[["fix","helm repo add jenkins https://charts.jenkins.io && helm install ci jenkins/jenkins -n ci --create-namespace"],["fix","kubectl -n ci exec svc/ci-jenkins -c jenkins -- cat /run/secrets/additional/chart-admin-password"],["verify","kubectl -n ci port-forward svc/ci-jenkins 8081:8080"]]]];
+var S={},cur="all",$=function(i){return document.getElementById(i)};
+try{S=JSON.parse(localStorage.getItem("kl")||"{}")}catch(e){}
+function save(){try{localStorage.setItem("kl",JSON.stringify(S))}catch(e){}}
+function key(i,j){return i+"."+j}
+function prog(d){var n=0,c=0;L.forEach(function(l,i){if(d&&l[0]!=d)return;l[2].forEach(function(s,j){n++;if(S[key(i,j)])c++})});return[c,n]}
+function nav(){var h='<button class="dom" aria-pressed="'+(cur=="all")+'" data-d="all"><b>All labs<small>'+prog()[0]+"/"+prog()[1]+"</small></b></button>";
+D.forEach(function(d){var p=prog(d[0]);h+='<button class="dom" aria-pressed="'+(cur==d[0])+'" data-d="'+d[0]+'"><b>'+d[1]+"<small>"+(d[2]?d[2]+"%":"bonus")+'</small></b><div class="w" style="width:'+(d[2]||8)*3+'%"></div><div class="bar"><i style="width:'+(p[1]?p[0]/p[1]*100:0)+'%"></i></div></button>'});$("nav").innerHTML=h}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function render(){var q=$("q").value.toLowerCase(),h="";
+L.forEach(function(l,i){if(cur!="all"&&l[0]!=cur)return;var t=(l[1]+JSON.stringify(l[2])).toLowerCase();if(q&&t.indexOf(q)<0)return;
+var done=l[2].filter(function(s,j){return S[key(i,j)]}).length;
+h+='<details class="lab"><summary><span>'+l[1]+"</span><em>"+done+"/"+l[2].length+"</em></summary>";
+l[2].forEach(function(s,j){h+='<div class="st '+s[0]+(S[key(i,j)]?" done":"")+'"><input type="checkbox" data-k="'+key(i,j)+'" aria-label="Done"'+(S[key(i,j)]?" checked":"")+'><div><small>'+s[0]+'</small><code class="cmd" tabindex="0" title="Click to copy">'+esc(s[1])+"</code></div></div>"});h+="</details>"});
+$("list").innerHTML=h||'<p class="tot">No labs match. Try another word.</p>';var p=prog();$("tot").textContent=p[0]+" of "+p[1]+" steps done";nav()}
+document.addEventListener("click",function(e){var d=e.target.closest(".dom");if(d){cur=d.dataset.d;render();return}
+if(e.target.classList.contains("cmd")){navigator.clipboard&&navigator.clipboard.writeText(e.target.textContent);var t=$("t");t.classList.add("on");setTimeout(function(){t.classList.remove("on")},900)}
+if(e.target.dataset&&e.target.dataset.k){var k=e.target.dataset.k;if(e.target.checked)S[k]=1;else delete S[k];save();var o=document.querySelectorAll("details[open] summary span"),n=o.length?o[0].textContent:"";render();document.querySelectorAll("details").forEach(function(x){if(x.querySelector("span").textContent==n)x.open=true})}});
+$("q").addEventListener("input",render);
+$("rs").addEventListener("click",function(){S={};save();render()});render();
+var LL=$("ll"),last=null,init=false;
+LL.innerHTML='<b>Load generator</b> <span class="tot" id="lst">connecting</span>'+
+[["cpu","CPU workers",8,1],["mem","Memory MB",1024,16],["pids","PIDs (threads)",500,10]].map(function(s){return '<label class="sl">'+s[1]+' <output id="o_'+s[0]+'">0</output><input type="range" id="r_'+s[0]+'" min="0" max="'+s[2]+'" step="'+s[3]+'" value="0"></label>'}).join("")+
+'<div class="row"><select id="r_dur" aria-label="Auto-stop after"><option value="60">Stop after 60 s</option><option value="120" selected>Stop after 120 s</option><option value="300">Stop after 300 s</option></select><button class="rs" id="go">Apply</button><button class="rs" id="stp">Stop all</button></div><div id="mt"></div>';
+["cpu","mem","pids"].forEach(function(k){$("r_"+k).addEventListener("input",function(){$("o_"+k).textContent=this.value})});
+function api(p,b){return fetch(p,{method:"POST",headers:{"X-Lab":"1","Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.json()})}
+function bar(l,v,m,t){var p=m?Math.min(100,v/m*100):0;return '<div class="mt"><span>'+l+"</span><span>"+t+'</span><div class="bar"><i style="width:'+p+"%;background:"+(p>90?"var(--brk)":"var(--ver)")+'"></i></div></div>'}
+function mib(x){return x==null?"n/a":Math.round(x/1048576)+" MiB"}
+function poll(){fetch("/api/stats").then(function(r){return r.json()}).then(function(s){
+var l=s.load,h="",lim=s.cpu_limit||s.ncpu;
+if(!init){["cpu","mem","pids"].forEach(function(k){$("r_"+k).value=l[k];$("o_"+k).textContent=l[k]});init=true}
+if(last&&s.cpu_usec!=null){var c=(s.cpu_usec-last.cpu_usec)/((s.ts-last.ts)*1e6);h+=bar("CPU",c,lim,c.toFixed(2)+" / "+lim.toFixed(2)+" cores")+'<div class="mt"><span>Throttled periods</span><span>'+s.throttled+"</span></div>"}
+else h+='<div class="mt"><span>CPU</span><span>'+(s.cpu_usec==null?"cgroup v2 not visible":"measuring")+"</span></div>";
+h+=bar("Memory",s.mem||0,s.mem_max||0,mib(s.mem)+" / "+(s.mem_max?mib(s.mem_max):"no limit"))+bar("PIDs",s.pids||0,s.pids_max||0,(s.pids==null?"n/a":s.pids)+" / "+(s.pids_max||"no limit"));
+$("mt").innerHTML=h;last=s;
+$("lst").textContent=l.enabled?"live. running: cpu "+l.cpu+", mem "+l.mem+" MB, pids "+l.pids:"load API is off. Start the container with LAB_LOAD=on"}).catch(function(){$("lst").textContent="static mode: backend not reachable"})}
+$("go").addEventListener("click",function(){api("/api/load",{cpu:+$("r_cpu").value,mem:+$("r_mem").value,pids:+$("r_pids").value,dur:+$("r_dur").value}).then(function(r){if(r.error)$("lst").textContent=r.error;else poll()})});
+$("stp").addEventListener("click",function(){api("/api/stop").then(function(){["cpu","mem","pids"].forEach(function(k){$("r_"+k).value=0;$("o_"+k).textContent=0});poll()})});
+poll();setInterval(poll,2000);
+</script></body></html>
