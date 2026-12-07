@@ -1,0 +1,5 @@
+*.log
+.env
+backup.sql
+__pycache__/
+*.pyc
