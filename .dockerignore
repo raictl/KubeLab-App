@@ -1,0 +1,10 @@
+.git
+.github
+.gitignore
+*.md
+Dockerfile
+.dockerignore
+deploy
+argocd
+labs
+Jenkinsfile
