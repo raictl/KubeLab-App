@@ -16,6 +16,8 @@ LABEL org.opencontainers.image.title="kubelab" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.authors="raictl"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8080 LAB_LOAD=on
+# patch Alpine packages and drop pip (not needed at runtime) to keep scanners quiet
+RUN apk upgrade --no-cache && pip uninstall -y pip
 COPY --from=build --chown=10001:10001 /app /app
 USER 10001
 EXPOSE 8080
