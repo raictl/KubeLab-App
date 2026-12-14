@@ -1,0 +1,35 @@
+name: gitops-bump
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+concurrency:
+  group: gitops-bump
+
+jobs:
+  bump:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.workflow_run.head_branch }}
+      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Bump image tag
+        run: |
+          sed -i "s#newName: .*#newName: docker.io/${DH_USER}/kubelab#; s#newTag: .*#newTag: ${TAG}#" deploy/kustomization.yaml
+          git diff
+
+      - name: Commit and push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add deploy/kustomization.yaml
+          git diff --cached --quiet || git commit -m "deploy: kubelab ${TAG}"
+          git push origin main
