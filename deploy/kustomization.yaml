@@ -5,4 +5,4 @@ resources:
 images:
   - name: kubelab
     newName: docker.io/ashur2k50/kubelab
-    newTag: v1
+    newTag: v4
