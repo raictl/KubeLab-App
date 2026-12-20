@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/raictl/kubelab.git
+    repoURL: https://github.com/raictl/KubeLab-App.git
     targetRevision: main
     path: charts/kubelab
     helm:
