@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kubelab
+description: KubeLab console, a hands-on Kubernetes troubleshooting lab
+type: application
+version: 0.5.0
+appVersion: 'v5'

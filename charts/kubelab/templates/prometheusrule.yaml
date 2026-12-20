@@ -1,0 +1,32 @@
+{{- if .Values.metrics.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "kubelab.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: kubelab
+      rules:
+        - alert: KubelabCPUThrottling
+          expr: sum(rate(container_cpu_cfs_throttled_periods_total{namespace="{{ .Release.Namespace }}",container="kubelab"}[2m])) / sum(rate(container_cpu_cfs_periods_total{namespace="{{ .Release.Namespace }}",container="kubelab"}[2m])) > 0.25
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: KubeLab CPU is throttled in more than 25 percent of periods
+        - alert: KubelabOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{namespace="{{ .Release.Namespace }}",container="kubelab",reason="OOMKilled"} == 1
+          labels:
+            severity: critical
+          annotations:
+            summary: KubeLab container was OOMKilled
+        - alert: KubelabPidsHigh
+          expr: kubelab_pids / kubelab_pids_limit > 0.8
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: KubeLab is using more than 80 percent of its PID limit
+{{- end }}

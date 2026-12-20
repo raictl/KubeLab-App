@@ -48,3 +48,14 @@ jobs:
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/kubelab:${{ github.ref_name }}
           build-args: VERSION=${{ github.ref_name }}
           cache-from: type=gha
+
+  chart:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Helm lint
+        run: docker run --rm -v "$PWD":/w -w /w alpine/helm lint charts/kubelab
+      - name: Helm template
+        run: docker run --rm -v "$PWD":/w -w /w alpine/helm template kubelab charts/kubelab --namespace kubelab > /dev/null
