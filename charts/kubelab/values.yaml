@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: docker.io/ashur2k50/kubelab
-  tag: 'v4'
+  tag: 'v5'
   pullPolicy: IfNotPresent
 
 labLoad: 'on'
